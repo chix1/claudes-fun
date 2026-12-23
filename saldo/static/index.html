@@ -135,6 +135,7 @@ function dayName(t) {
 }
 const clock = t => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
 const when = t => midnight(t) === midnight(Date.now() / 1000) ? clock(t) : dayName(t);
+const since = t => { const d = dayName(t); return /dag$/.test(d) && d !== "idag" ? `i ${d}s` : /^\d/.test(d) ? "den " + d : d; };   // "i måndags", "igår", "den 5/12"
 const plural = (n, one, many) => `${nf(0).format(n)} ${n === 1 ? one : many}`;
 
 const ui = { period: "week", kind: "", sort: "time" };
@@ -193,7 +194,7 @@ function render() {
 function lead(s) {
   const out = [];
   if (s.week) {
-    const d = s.week.delta, than = s.week.full ? "för en vecka sedan" : `när mätningen började ${when(s.week.since)}`;
+    const d = s.week.delta, than = s.week.full ? "för en vecka sedan" : `när mätningen började ${since(s.week.since)}`;
     out.push(Math.abs(d) < 1e9 ? `Samma som ${than}.` : `${size(d)} ${d > 0 ? "mer" : "mindre"} än ${than}.`);
   }
   if (s.trend) {
