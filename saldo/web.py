@@ -33,6 +33,8 @@ def serve(config, db):
                     offset = q.get("offset", "0")
                     return self.json(report.posts(q.get("period", "week"), q.get("kind", ""), q.get("sort", "time"),
                                                   int(offset) if offset.isdigit() else 0))
+                if url.path == "/api/seasons":
+                    return self.json(report.seasons())
                 if url.path == "/api/summary":
                     return self.json(report.summary())
                 if url.path == "/healthz":

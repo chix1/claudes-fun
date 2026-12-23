@@ -118,6 +118,39 @@ class Report:
             "SELECT disk, SUM(asleep) a, SUM(samples) n FROM sleep WHERE day>=? GROUP BY disk HAVING n>=12", since)}
         return [{**d, "slept": sleep.get(d["name"])} for d in read_disks(self.c.disks_ini)]
 
+    def seasons(self):
+        """Serier där minst en säsong har bytts ut sedan mätningen började, men inte alla."""
+        first = self.db.one("SELECT t FROM space ORDER BY t LIMIT 1")
+        if not first:
+            return {"since": None, "series": []}
+        since = int(datetime.fromtimestamp(first["t"], self.c.tz).replace(hour=0, minute=0, second=0).timestamp())
+        fresh, swapped = {}, set()
+        for r in self.db.all("SELECT app, parent, season, item, dir, reason FROM events WHERE t>=? AND season>0", since):
+            key = (r["app"], r["parent"], r["season"])
+            if r["dir"] == "in":
+                fresh.setdefault(key, set()).add(r["item"])
+            elif r["reason"] == "Upgrade":
+                swapped.add(key)
+        series = {}
+        for r in self.db.all("SELECT * FROM snap WHERE key LIKE 's%:%'"):
+            n = int(r["key"].split(":")[1])
+            if n == 0:
+                continue   # specialavsnitt byts sällan ut som säsong
+            key = (r["app"], r["parent"], n)
+            s = series.setdefault(key[:2], {"title": r["title"].rsplit(", ", 1)[0], "done": [], "left": [], "swapped": False})
+            done = min(len(fresh.get(key, ())), r["files"])
+            s["swapped"] |= key in swapped and done > 0
+            s["done" if done >= r["files"] else "left"].append({"n": n, "size": r["size"], "files": r["files"], "done": done})
+        out = []
+        for s in series.values():
+            if s.pop("swapped") and s["left"]:
+                for part in ("done", "left"):
+                    s[part].sort(key=lambda x: x["n"])
+                s["size"] = sum(x["size"] for x in s["left"])
+                out.append(s)
+        out.sort(key=lambda s: (-s["size"], s["title"]))
+        return {"since": since, "series": out}
+
     def summary(self):
         """Platt och litet, för widgetar och Homepage."""
         latest = self.db.one("SELECT * FROM space ORDER BY t DESC LIMIT 1")

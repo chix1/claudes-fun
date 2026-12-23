@@ -31,6 +31,7 @@ section { margin-top: 48px; }
 .small { font-size: 15px; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .freed { color: var(--freed); }
+#tab { margin-bottom: 32px; }
 #problems p { border-left: 3px solid var(--warn); padding: 2px 0 2px 12px; margin-bottom: 16px; }
 .seg { display: inline-flex; background: var(--fill); border-radius: 9px; padding: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg button { font: inherit; font-size: 15px; color: var(--ink); background: none; border: 0; border-radius: 7px; padding: 5px 13px; min-height: 32px; cursor: pointer; white-space: nowrap; }
@@ -53,6 +54,9 @@ li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 h3 { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; margin-top: 28px; padding-bottom: 8px; }
 h3 .num { font-weight: 400; color: var(--ink2); }
 h3::first-letter { text-transform: uppercase; }
+.series { margin-top: 36px; }
+.series h2 { display: flex; justify-content: space-between; gap: 20px; font-size: 19px; margin-bottom: 0; }
+.series ul { margin-top: 10px; }
 .more { font: inherit; color: var(--accent); background: none; border: 0; padding: 12px 0; min-height: 44px; cursor: pointer; }
 .disk { display: grid; grid-template-columns: 4.5em 1fr 5em; column-gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .disk .state { grid-column: 2 / 4; }
@@ -63,7 +67,14 @@ h3::first-letter { text-transform: uppercase; }
 </head>
 <body>
 <main>
+  <nav class="seg" id="tab" aria-label="Flikar"><button data-v="saldo">Utrymme</button><button data-v="seasons">Säsonger kvar</button></nav>
   <div id="problems" role="status"></div>
+  <div id="seasons" hidden>
+    <h1 id="seasonsum"></h1>
+    <p class="lead" id="seasonlead"></p>
+    <div id="seasonlist"></div>
+  </div>
+  <div id="saldo">
   <header>
     <h1 id="free">Saldo</h1>
     <p class="lead" id="lead">Läser av servern för första gången. Det kan ta någon minut.</p>
@@ -105,6 +116,7 @@ h3::first-letter { text-transform: uppercase; }
       <div id="disklist"></div>
     </section>
   </div>
+  </div>
 </main>
 
 <script>
@@ -138,9 +150,9 @@ const when = t => midnight(t) === midnight(Date.now() / 1000) ? clock(t) : dayNa
 const since = t => { const d = dayName(t); return /dag$/.test(d) && d !== "idag" ? `i ${d}s` : /^\d/.test(d) ? "den " + d : d; };   // "i måndags", "igår", "den 5/12"
 const plural = (n, one, many) => `${nf(0).format(n)} ${n === 1 ? one : many}`;
 
-const ui = { period: "week", kind: "", sort: "time" };
+const ui = { tab: "saldo", period: "week", kind: "", sort: "time" };
 try { Object.assign(ui, JSON.parse(localStorage.saldo || "{}")); } catch {}
-let state = null, posts = null, polled = null, ticket = 0;
+let seasons = null, state = null, posts = null, polled = null, ticket = 0;
 
 async function get(path) {
   const r = await fetch(path);
@@ -152,9 +164,9 @@ const postsUrl = offset => "api/posts?" + new URLSearchParams({ period: ui.perio
 async function refresh() {
   const mine = ++ticket;
   try {
-    const [s, p] = await Promise.all([get("api/state?period=" + ui.period), get(postsUrl(0))]);
+    const [s, p, left] = await Promise.all([get("api/state?period=" + ui.period), get(postsUrl(0)), get("api/seasons")]);
     if (mine !== ticket) return;
-    state = s; posts = p; polled = s.polled;
+    seasons = left; state = s; posts = p; polled = s.polled;
     render();
   } catch {
     if (mine === ticket) problems(["Sidan når inte Saldo. Kontrollera att containern är igång."]);
@@ -166,8 +178,11 @@ function problems(list) { $("problems").replaceChildren(...list.map(t => el("p",
 function render() {
   const s = state;
   problems(s.problems);
-  for (const id of ["period", "kind", "sort"])
+  for (const id of ["tab", "period", "kind", "sort"])
     for (const b of $(id).children) b.setAttribute("aria-pressed", b.dataset.v === ui[id]);
+  $("saldo").hidden = ui.tab !== "saldo";
+  $("seasons").hidden = ui.tab !== "seasons";
+  seasonsLeft();
   if (!s.configured) {
     $("lead").textContent = "Fyll i adress och API-nyckel till Radarr eller Sonarr i containerns inställningar, så börjar Saldo bokföra.";
     return;
@@ -184,7 +199,7 @@ function render() {
   }
   const full = s.total ? `${nf(1).format(100 - 100 * s.free / s.total)} % av ${size(s.total)} används. ` : "";
   $("meta").textContent = full + (s.polled ? `Avläst ${when(s.polled)}.` : "Historiken från Radarr och Sonarr läses in för första gången. Mer dyker upp här efter hand.");
-  chart(s.curve);
+  if (ui.tab === "saldo") chart(s.curve);
   statement(s);
   held(s.held);
   list();
@@ -260,7 +275,7 @@ function statement(s) {
   if (st.opening !== null) row("Ledigt nu", "", size(st.closing), "sum");
   $("statement").replaceChildren(el("tbody", "", ...rows));
   $("note").textContent = st.opening !== null
-    ? "Övrigt är allt som inte syns i Radarr och Sonarr: pågående nedladdningar, utbytta filer som fortfarande seedas och andra mappar."
+    ? "Övrigt är allt som inte syns i Radarr och Sonarr: pågående nedladdningar, utbytta filer som fortfarande seedas, filer som flyttas från cachen och andra mappar."
     : s.measured_since ? `Ledigt utrymme har mätts sedan ${when(s.measured_since)}, så perioden går inte att stämma av helt ännu. Äldre poster kommer från historiken i Radarr och Sonarr.` : "";
 }
 
@@ -296,6 +311,27 @@ function list() {
   $("more").hidden = !posts.more;
 }
 
+function seasonsLeft() {
+  const list = seasons.series, left = list.flatMap(s => s.left);
+  $("seasonsum").textContent = list.length ? plural(left.length, "säsong kvar", "säsonger kvar") : "Inget kvar";
+  $("seasonlead").textContent = !seasons.since ? "Listan fylls när Saldo har läst av Sonarr."
+    : list.length ? `I ${plural(list.length, "serie", "serier")} har någon säsong bytts ut sedan ${dayName(seasons.since)} men inte alla. Säsongerna som är kvar tar ${size(left.reduce((a, x) => a + x.size, 0))}.`
+    : `Alla serier där någon säsong har bytts ut sedan ${dayName(seasons.since)} är helt klara.`;
+  const per = x => x.files ? size(x.size / x.files) + " per avsnitt" : "";
+  $("seasonlist").replaceChildren(...list.map(s => {
+    const sum = s.done.reduce((a, x) => ({ size: a.size + x.size, files: a.files + x.files }), { size: 0, files: 0 });
+    const done = s.done.length ? `Klart: säsong ${ranges(s.done.map(x => x.n))}, ${per(sum)}` : "Ingen säsong är helt klar";
+    return el("section", "series", el("h2", "", el("span", "", s.title), el("span", "num", size(s.size))), el("p", "small quiet", done),
+      el("ul", "", ...s.left.map(x => el("li", "", el("div", "", `Säsong ${x.n}`,
+        el("div", "small quiet", (x.done ? `${x.done} av ${x.files} avsnitt bytta` : plural(x.files, "avsnitt", "avsnitt")) + ", " + per(x))), el("span", "num", size(x.size))))));
+  }));
+}
+function ranges(ns) {   // [1,2,3,5] -> "1\u20133, 5"
+  const out = [];
+  for (const n of ns) { const last = out[out.length - 1]; if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => a === b ? a : b === a + 1 ? `${a}, ${b}` : `${a}\u2013${b}`).join(", ");
+}
+
 function disks(ds) {
   $("disks").hidden = !ds.length;
   $("disklist").replaceChildren(...ds.map(d => {
@@ -308,11 +344,11 @@ function disks(ds) {
   }));
 }
 
-for (const id of ["period", "kind", "sort"]) $(id).addEventListener("click", e => {
+for (const id of ["tab", "period", "kind", "sort"]) $(id).addEventListener("click", e => {
   if (e.target.dataset.v === undefined) return;
   ui[id] = e.target.dataset.v;
   try { localStorage.saldo = JSON.stringify(ui); } catch {}
-  refresh();
+  if (id === "tab" && state) { scrollTo(0, 0); render(); } else refresh();
 });
 $("more").addEventListener("click", async () => {
   const mine = ticket, next = await get(postsUrl(posts.items.length)).catch(() => null);
@@ -320,7 +356,7 @@ $("more").addEventListener("click", async () => {
   posts.items.push(...next.items); posts.more = next.more; list();
 });
 let width = 0;
-addEventListener("resize", () => { if (state && !$("body").hidden && innerWidth !== width) { width = innerWidth; chart(state.curve); } });
+addEventListener("resize", () => { if (state && !$("body").hidden && ui.tab === "saldo" && innerWidth !== width) { width = innerWidth; chart(state.curve); } });
 // Frågar bara Saldo självt. Radarr, Sonarr och diskarna märker inget av att sidan är öppen.
 async function tick() {
   if (!document.hidden) {

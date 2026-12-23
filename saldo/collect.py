@@ -31,6 +31,8 @@ class Collector:
         self.c, self.db = config, db
         self.sleep = defaultdict(lambda: [0, 0])
         with db.tx() as con:
+            # Egna mätningar känns igen på att totalen saknas. Inställningen gäller, även när den ändras.
+            con.execute("DELETE FROM space WHERE total IS NULL")
             con.executemany("INSERT OR IGNORE INTO space VALUES (?,?,NULL)", config.known_points)
 
     # -- en hel avläsning ---------------------------------------------------
@@ -130,22 +132,31 @@ class Collector:
 
     # -- ledigt utrymme -----------------------------------------------------
     def poll_space(self, clients, now):
-        # Håll fast vid samma källa. Två volymer omväxlande skulle se ut som stora hopp i saldot.
+        """Unraids arraydiskar om de finns att läsa, annars volymen som Radarr eller Sonarr ser."""
         chosen, reading = self.db.get("space_source"), None
-        for client in clients:
-            if chosen and chosen["app"] != client.arr.name:
-                continue
-            try:
-                hit = client.space(self.c.space_path or (chosen or {}).get("path", ""))
-            except SourceError:
-                hit = None
-            if hit:
-                reading, chosen = hit[1:], {"app": client.arr.name, "path": hit[0]}
-                break
-        if not reading and (not chosen or chosen["app"] == "unraid" or chosen["app"] not in [a.name for a in self.c.arrs]):
-            data = [d for d in read_disks(self.c.disks_ini) if not d["pool"]]
-            if data:
-                reading, chosen = (sum(d["free"] for d in data), sum(d["size"] for d in data)), {"app": "unraid", "path": ""}
+        disks = read_disks(self.c.disks_ini)
+        if disks:
+            reading = (sum(d["free"] for d in disks), sum(d["size"] for d in disks))
+            if chosen and chosen["app"] != "unraid":
+                # De gamla mätningarna gällde en annan volym och går inte att jämföra med.
+                with self.db.tx() as con:
+                    con.execute("DELETE FROM space WHERE total IS NOT NULL")
+                log.info("Ledigt utrymme mäts nu på Unraids arraydiskar, utan cache")
+            chosen = {"app": "unraid", "path": ""}
+        elif not chosen or chosen["app"] != "unraid":
+            # Håll fast vid samma källa. Två volymer omväxlande skulle se ut som stora hopp i saldot.
+            if chosen and chosen["app"] not in [a.name for a in self.c.arrs]:
+                chosen = None
+            for client in clients:
+                if chosen and chosen["app"] != client.arr.name:
+                    continue
+                try:
+                    hit = client.space(self.c.space_path or (chosen or {}).get("path", ""))
+                except SourceError:
+                    hit = None
+                if hit:
+                    reading, chosen = hit[1:], {"app": client.arr.name, "path": hit[0]}
+                    break
         if reading:
             with self.db.tx() as con:
                 con.execute("INSERT OR REPLACE INTO space VALUES (?,?,?)", (now, *reading))

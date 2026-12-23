@@ -13,6 +13,9 @@ Radarr, Sonarr och Unraid visar hur det ser ut just nu. Saldo visar vart utrymme
 - **Väntar på seedning**: filer som redan är utbytta i biblioteket men som en torrent fortfarande håller kvar. Det är därför ledigt utrymme inte alltid ökar direkt när en film byts mot en mindre.
 - **Poster** per film och säsong, senaste eller största först.
 - **Ledigt per disk** och hur stor del av veckan varje disk har sovit.
+- **Säsonger kvar**, en egen flik: serier där någon säsong har bytts ut sedan mätningen började men inte alla, med det som tar mest plats överst.
+
+Utrymmet mäts på Unraids arraydiskar. Cache, andra pooler, paritet och USB-stickan räknas inte. Utan tillgång till Unraids diskstatus används volymen som Radarr eller Sonarr ser.
 
 ## Vad den gör med servern
 
@@ -33,9 +36,9 @@ Lägg [unraid/saldo.xml](unraid/saldo.xml) i `/boot/config/plugins/dockerMan/tem
 | `QBITTORRENT_URL`, `_USERNAME`, `_PASSWORD` | Valfritt, för *Väntar på seedning* |
 | `KNOWN_POINTS` | Valfritt. Egna äldre mätningar av ledigt utrymme i GB: `2026-12-01T12:00=6500,…` |
 | `POLL_MINUTES` | 60 som standard, minst 5 |
-| `SPACE_PATH` | Behövs bara om fel volym visas. Sökvägen som Radarr ser den, t.ex. `/data` |
+| `SPACE_PATH` | Bara utan Unraids diskstatus, och bara om fel volym visas. Sökvägen som Radarr ser den, t.ex. `/data` |
 
-Mappen `/var/local/emhttp` monteras skrivskyddat som `/unraid` och behövs bara för *Ledigt per disk*. Där ligger även Unraids övriga statusfiler; Saldo öppnar bara `disks.ini`.
+Mappen `/var/local/emhttp` monteras skrivskyddat som `/unraid` och behövs för att mäta arrayen och för *Ledigt per disk*. Där ligger även Unraids övriga statusfiler; Saldo öppnar bara `disks.ini`.
 
 Sidan har ingen inloggning. Nå den hemifrån eller via Tailscale, inte öppet mot internet.
 

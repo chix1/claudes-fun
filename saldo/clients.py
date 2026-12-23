@@ -131,7 +131,11 @@ class QbitClient:
 
 
 def read_disks(path):
-    """Unraids egen statusfil. Den ligger i minnet, så läsningen väcker inga diskar."""
+    """Arrayens datadiskar ur Unraids statusfil. Den ligger i minnet, så läsningen väcker inga diskar.
+
+    Cache, andra pooler, paritet och USB-stickan räknas inte. Är någon disk inte monterad (arrayen
+    startar eller är stoppad) blir svaret tomt, annars skulle summan se ut som ett ras.
+    """
     ini = configparser.ConfigParser(interpolation=None, strict=False, delimiters=("=",))
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -141,12 +145,14 @@ def read_disks(path):
     out = []
     for section in ini.sections():
         d = {k: v.strip('"') for k, v in ini[section].items()}
-        size = _int(d.get("fssize")) * 1024
-        if d.get("type") not in ("Data", "Cache") or not size:
+        if d.get("type") != "Data" or not _int(d.get("size")):
             continue
+        size = _int(d.get("fssize")) * 1024
+        if not size:
+            return []
         temp = d.get("temp", "")
         out.append({
-            "name": d.get("name") or section.strip('"'), "pool": d["type"] == "Cache",
+            "name": d.get("name") or section.strip('"'),
             "size": size, "free": _int(d.get("fsfree")) * 1024,
             "spins": d.get("rotational") != "0", "asleep": d.get("spundown") == "1",
             "temp": int(temp) if temp.isdigit() else None,

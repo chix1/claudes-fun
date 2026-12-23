@@ -22,12 +22,15 @@ def main(days=60):
     movies, shows = names[:90], names[90:]
     now, ini = int(time.time()), os.path.join(folder, "disks.ini")
     start = now - days * 86400
-    with open(ini, "w") as f:
-        for i in range(1, 7):
-            free = rnd.uniform(.01, .14)
-            f.write(f'["disk{i}"]\nname="disk{i}"\ntype="Data"\nrotational="1"\nspundown="{int(i not in (2, 5))}"\n'
-                    f'temp="{31 + i if i in (2, 5) else "*"}"\nfsSize="17576897220"\nfsFree="{int(17576897220 * free)}"\n')
-        f.write('["cache"]\nname="cache"\ntype="Cache"\nrotational="0"\nspundown="0"\ntemp="41"\nfsSize="1953514584"\nfsFree="1210000000"\n')
+    share = [.03, .24, .19, .22, .15, .17]   # hur det lediga utrymmet är fördelat på sex diskar
+
+    def write_disks():
+        with open(ini, "w") as f:
+            for i, part in enumerate(share, 1):
+                f.write(f'["disk{i}"]\nname="disk{i}"\ntype="Data"\nsize="17578328012"\nrotational="1"\n'
+                        f'spundown="{int(i not in (2, 5))}"\ntemp="{31 + i if i in (2, 5) else "*"}"\n'
+                        f'fsSize="17576897220"\nfsFree="{int(fake.free * part / 1024)}"\n')
+
     for i, m in enumerate(movies[:70]):
         fake.movie(i, m, rnd.uniform(15, 60), rnd.randint(1975, 2026))
     for i, s in enumerate(shows):
@@ -61,6 +64,11 @@ def main(days=60):
             s = rnd.choice(list(fake.series.values()))
             st = rnd.choice(s["seasons"])["statistics"]
             if st["sizeOnDisk"] > 25 * GB:
+                n = next(x["seasonNumber"] for x in s["seasons"] if x["statistics"] is st)
+                for e in range(rnd.choice([10, 10, 6])):
+                    item = s["id"] * 1000 + n * 100 + e
+                    fake.event("sonarr", t - 60, "out", s["id"], 3, item=item, season=n)
+                    fake.event("sonarr", t - 50, "in", s["id"], 1, item=item, season=n, file_id=t + item)
                 size = st["sizeOnDisk"] * rnd.uniform(.3, .6)
                 fake.free += st["sizeOnDisk"] - size
                 st["sizeOnDisk"] = int(size)
@@ -77,6 +85,7 @@ def main(days=60):
             pending.remove(p)
             fake.free += p[1] * GB
             fake.torrents = [x for x in fake.torrents if x["hash"] != p[2]]
+        write_disks()
         collector.sample_sleep()
         collector.poll(t)
         t += 6 * 3600

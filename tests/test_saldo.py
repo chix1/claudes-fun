@@ -31,6 +31,7 @@ type="Parity"
 ["disk1"]
 idx="1"
 name="disk1"
+size="1000000000"
 format="GPT: 4KiB-aligned"
 rotational="1"
 spundown="0"
@@ -40,6 +41,7 @@ fsSize="1000000000"
 fsFree="100000000"
 ["disk2"]
 name="disk2"
+size="2000000000"
 rotational="1"
 spundown="1"
 temp="*"
@@ -218,6 +220,32 @@ class Backfill(Case):
         self.assertEqual(len(self.report(NOW + HOUR).posts("all")["items"]), 2)
 
 
+class Seasons(Case):
+    def test_series_with_seasons_left(self):
+        self.start(KNOWN_POINTS="2026-12-21T12:00=6350")
+        f, t = self.fake, int(datetime(2026, 12, 21, 9, 0, tzinfo=TZ).timestamp())
+        def swap(series, season, episodes, when=t, replaced=True):
+            for e in episodes:
+                if replaced:
+                    f.event("sonarr", when, "out", series, 3, item=series * 1000 + season * 100 + e, season=season)
+                f.event("sonarr", when + 1, "in", series, 1, item=series * 1000 + season * 100 + e, season=season,
+                        file_id=series * 1000 + season * 100 + e)
+        for n in (0, 1, 2, 3, 4):
+            f.season(1, "Halvvägs, kanske", n, 10 * n + 1, 10)
+        swap(1, 1, range(10)); swap(1, 2, range(4))
+        swap(1, 3, range(10), when=t - 30 * DAY)                    # byttes före mätningen
+        f.season(2, "Klar", 1, 5, 2); swap(2, 1, range(2))
+        f.season(3, "Orörd", 1, 5, 2); f.season(3, "Orörd", 2, 5, 2)
+        f.season(4, "Bara nya avsnitt", 1, 5, 2); f.season(4, "Bara nya avsnitt", 2, 5, 2)
+        swap(4, 2, range(2), replaced=False)
+        self.poll(NOW)
+        got = self.report(NOW).seasons()["series"]
+        self.assertEqual([s["title"] for s in got], ["Halvvägs, kanske"])
+        self.assertEqual([s["n"] for s in got[0]["done"]], [1])
+        self.assertEqual([(s["n"], s["done"]) for s in got[0]["left"]], [(2, 4), (3, 0), (4, 0)])
+        self.assertEqual(got[0]["size"], 93 * GB)
+
+
 class Seeding(Case):
     def test_only_replaced_files_count(self):
         f, t = self.fake, NOW - 3 * DAY
@@ -284,14 +312,35 @@ class Space(Case):
         with open(self.ini, "w") as f:
             f.write(DISKS)
         disks = read_disks(self.ini)
-        self.assertEqual([(d["name"], d["pool"], d["asleep"], d["temp"]) for d in disks],
-                         [("disk1", False, False, 30), ("disk2", False, True, None), ("cache", True, False, 41)])
+        self.assertEqual([(d["name"], d["asleep"], d["temp"]) for d in disks], [("disk1", False, 30), ("disk2", True, None)])
         self.assertEqual(disks[0]["free"], 100000000 * 1024)
         for _ in range(12):
             self.collector.sample_sleep()
         self.poll(int(datetime.now().timestamp()))
         slept = {d["name"]: d["slept"] for d in self.report(datetime.now().timestamp()).disks()}
-        self.assertEqual(slept, {"disk1": 0, "disk2": 1, "cache": None})
+        self.assertEqual(slept, {"disk1": 0, "disk2": 1})
+
+    def test_switches_to_the_array_and_stays_there(self):
+        self.poll(NOW)
+        self.assertEqual(self.report(NOW).state("week")["free"], 6000 * GB)
+        with open(self.ini, "w") as f:
+            f.write(DISKS)
+        self.poll(NOW + HOUR)
+        rows = self.db.all("SELECT free FROM space")
+        self.assertEqual([r["free"] for r in rows], [150000000 * 1024])
+        with open(self.ini, "w") as f:   # arrayen startar: disk2 är inte monterad än
+            f.write(DISKS.replace('fsSize="2000000000"', 'fsSize=""'))
+        self.poll(NOW + 2 * HOUR)
+        os.remove(self.ini)
+        self.poll(NOW + 3 * HOUR)
+        self.assertEqual(len(self.db.all("SELECT free FROM space")), 1)
+
+    def test_known_points_follow_the_setting(self):
+        self.start(KNOWN_POINTS="2026-12-21T12:00=6350,2026-12-22T18:05=6769")
+        self.poll(NOW)
+        self.config.known_points = [(NOW - DAY, 5000 * GB)]
+        Collector(self.config, self.db)
+        self.assertEqual([r["free"] // GB for r in self.db.all("SELECT free FROM space ORDER BY t")], [5000, 6000])
 
     def test_unraid_only(self):
         with open(self.ini, "w") as f:
@@ -311,7 +360,7 @@ class Web(Case):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         base = f"http://127.0.0.1:{server.server_port}"
-        for path in ("/", "/icon.png", "/healthz", "/api/state?period=year", "/api/posts?period=all&sort=size&offset=x"):
+        for path in ("/", "/icon.png", "/healthz", "/api/seasons", "/api/state?period=year", "/api/posts?period=all&sort=size&offset=x"):
             with urllib.request.urlopen(base + path) as r:
                 self.assertEqual(r.status, 200)
         with urllib.request.urlopen(base + "/api/summary") as r:
