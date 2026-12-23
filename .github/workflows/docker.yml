@@ -33,8 +33,9 @@ jobs:
       - name: Publicera
         if: github.event_name == 'push'
         run: |
-          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr A-Z a-z)/saldo"
+          image="ghcr.io/$(echo '${{ github.repository }}' | tr A-Z a-z)"
           echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           docker tag saldo "$image:latest"
           docker tag saldo "$image:sha-${GITHUB_SHA::7}"
-          docker push --all-tags "$image"
+          docker push "$image:sha-${GITHUB_SHA::7}"
+          docker push "$image:latest"

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>saldo</Name>
-  <Repository>ghcr.io/chix1/saldo:latest</Repository>
+  <Repository>ghcr.io/chix1/claudes-fun:latest</Repository>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>

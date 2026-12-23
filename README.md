@@ -22,7 +22,7 @@ En gång i timmen hämtas bibliotekslista, historik och ledigt utrymme från Rad
 
 ## Installera på Unraid
 
-Imagen heter `ghcr.io/chix1/saldo:latest`. Den är privat från början. Gör den publik under *Packages → saldo → Package settings → Change visibility*, eller logga in på Unraid med `docker login ghcr.io`.
+Imagen heter `ghcr.io/chix1/claudes-fun:latest`. Den är privat från början. Gör den publik under *Packages → claudes-fun → Package settings → Change visibility*, eller logga in på Unraid med `docker login ghcr.io`.
 
 Lägg [unraid/saldo.xml](unraid/saldo.xml) i `/boot/config/plugins/dockerMan/templates-user/my-saldo.xml`. Välj sedan **saldo** under *Docker → Add Container → Template* och fyll i adresser och API-nycklar.
 
