@@ -8,8 +8,11 @@ Radarr, Sonarr och Unraid visar hur det ser ut just nu. Saldo visar vart utrymme
 
 ## Vad du ser
 
+- **Hela servern som en mosaik**: varje film och serie är en ruta i rätt storlek. Det som krympt under perioden är grönt, det nya vitt och det lediga utrymmet tomt.
 - **Ledigt nu**, skillnaden mot för en vecka sedan och en prognos (efter en veckas mätning).
 - **Avstämning** för 7 dagar, 30 dagar, i år eller allt: nytt, krympt, vuxit, borttaget och övrigt. Summan går ihop på byten.
+- **Tolv månader**: vad som kom in och vad som frigjordes varje månad.
+- **Störst skillnad**: de titlar som krympt mest, före och efter.
 - **Väntar på seedning**: filer som redan är utbytta i biblioteket men som en torrent fortfarande håller kvar. Det är därför ledigt utrymme inte alltid ökar direkt när en film byts mot en mindre.
 - **Poster** per film och säsong, senaste eller största först.
 - **Ledigt per disk** och hur stor del av veckan varje disk har sovit.
@@ -66,5 +69,7 @@ Sidan har ingen inloggning. Nå den hemifrån eller via Tailscale, inte öppet m
 - Alla storlekar är decimala (1 TB = 1000 GB).
 
 ## Utveckling
+
+Typsnittet är [Inter](https://rsms.me/inter/) (SIL Open Font License), på Apple-enheter används systemets eget.
 
 Python utan beroenden. `python -m unittest` kör testerna mot låtsasversioner av Radarr, Sonarr och qBittorrent, och `python -m tests.demo` startar sidan med påhittad data.

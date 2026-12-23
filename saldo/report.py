@@ -40,7 +40,7 @@ class Report:
             "measured_since": first["t"] if first else None,
             "week": self.change(7 * DAY), "trend": self.trend(),
             "curve": self.curve(start), "statement": self.statement(start, latest),
-            "held": self.db.get("held") if self.c.qbit_url else None,
+            "months": self.months(), "held": self.db.get("held") if self.c.qbit_url else None,
             "disks": self.disks(),
         }
 
@@ -82,17 +82,52 @@ class Report:
 
     def statement(self, start, latest):
         sums = {k: {"delta": 0, "count": 0} for k in KINDS}
-        # Ingående saldo är sista mätningen före periodens början. Finns ingen går det inte att stämma av.
-        opening = self.db.one("SELECT * FROM space WHERE t<=? ORDER BY t DESC LIMIT 1", start)
+        # Ingående saldo är sista mätningen före periodens början. Började mätningen senare räknas det därifrån.
+        opening = self.db.one("SELECT * FROM space WHERE t<=? ORDER BY t DESC LIMIT 1", start) \
+            or self.db.one("SELECT * FROM space WHERE t<? ORDER BY t LIMIT 1", latest["t"] if latest else 0)
         since = opening["t"] if opening else start
         for r in self.db.all(
                 "SELECT kind, SUM(before-after) d, COUNT(*) n FROM posts WHERE t>? AND t<=? GROUP BY kind",
                 since, latest["t"] if latest and opening else self.now):
             sums[r["kind"]] = {"delta": r["d"], "count": r["n"]}
-        out = {"rows": sums, "opening": None, "closing": latest["free"] if latest else None, "other": None}
+        out = {"rows": sums, "since": max(since, start), "opening": None, "closing": latest["free"] if latest else None, "other": None}
         if opening:
             out["opening"] = opening["free"]
             out["other"] = latest["free"] - opening["free"] - sum(s["delta"] for s in sums.values())
+        return out
+
+    def months(self):
+        """Vad som tog plats och vad som frigjordes, månad för månad det senaste året."""
+        y, m = map(int, self._day(self.now)[:7].split("-"))
+        keys = [f"{y - (m - 1 - i < 0)}-{(m - 1 - i) % 12 + 1:02}" for i in range(11, -1, -1)]
+        out = {k: {"month": k, "taken": 0, "freed": 0} for k in keys}
+        for r in self.db.all("SELECT t, before-after d FROM posts WHERE t>=?", self.now - 370 * DAY):
+            month = out.get(self._day(r["t"])[:7])
+            if month:
+                month["freed" if r["d"] > 0 else "taken"] += abs(r["d"])
+        return list(out.values())
+
+    def library(self, name):
+        """Allt som ligger på arrayen, störst först: [titel, byte, förändring under perioden, 1 om ny]."""
+        changed = {(r["app"], r["title"]): (r["d"], r["new"]) for r in self.db.all(
+            "SELECT app, title, SUM(before-after) d, MAX(kind='new' AND before=0) new FROM posts WHERE t>=? GROUP BY app, title",
+            self.period(name))}
+        movies, series = [], {}
+        for r in self.db.all("SELECT * FROM snap"):
+            delta, new = changed.get((r["app"], r["title"]), (0, 0))
+            if r["key"][0] == "m":
+                movies.append([r["title"], r["size"], delta, new])
+            else:
+                s = series.setdefault((r["app"], r["parent"]), [r["title"].rsplit(", ", 1)[0], 0, 0, 1])
+                s[1] += r["size"]
+                s[2] += delta
+                s[3] &= new
+        big = lambda rows: sorted(rows, key=lambda x: -x[1])
+        latest = self.db.one("SELECT * FROM space WHERE total IS NOT NULL ORDER BY t DESC LIMIT 1")
+        out = {"movies": big(movies), "series": big(series.values()), "free": 0, "other": 0}
+        if latest:
+            out["free"] = latest["free"]
+            out["other"] = max(0, latest["total"] - latest["free"] - sum(x[1] for x in out["movies"] + out["series"]))
         return out
 
     def posts(self, name, kind="", sort="time", offset=0):

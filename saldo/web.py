@@ -10,8 +10,8 @@ from .report import Report
 
 STATIC = Path(__file__).parent / "static"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/icon.svg": ("icon.svg", "image/svg+xml"),
-         "/icon.png": ("icon.png", "image/png")}
-CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'"
+         "/icon.png": ("icon.png", "image/png"), "/inter.woff2": ("inter.woff2", "font/woff2")}
+CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'"
 log = logging.getLogger("saldo")
 
 
@@ -33,6 +33,8 @@ def serve(config, db):
                     offset = q.get("offset", "0")
                     return self.json(report.posts(q.get("period", "week"), q.get("kind", ""), q.get("sort", "time"),
                                                   int(offset) if offset.isdigit() else 0))
+                if url.path == "/api/library":
+                    return self.json(report.library(q.get("period", "week")))
                 if url.path == "/api/seasons":
                     return self.json(report.seasons())
                 if url.path == "/api/summary":

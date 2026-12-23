@@ -36,8 +36,17 @@ def main(days=60):
     for i, s in enumerate(shows):
         for n in range(1, rnd.randint(2, 5)):
             fake.season(i, s, n, rnd.uniform(20, 90), 10)
-    for i in range(25):
-        fake.event("radarr", start - rnd.randint(1, 200) * 86400, "in", i, rnd.uniform(8, 40), file_id=1000 + i)
+    for i in range(1000, 3400):   # resten av biblioteket, så att mosaiken får rätt täthet
+        fake.movie(i, f"{rnd.choice(A)} {rnd.choice(B)} {i - 998}", rnd.lognormvariate(2.1, .7), rnd.randint(1950, 2026))
+    for i in range(1000, 1300):
+        for n in range(1, int(rnd.lognormvariate(1, .6)) + 2):
+            fake.season(i, f"{rnd.choice(A)} {rnd.choice(B)} {i - 998}", n, rnd.lognormvariate(3.2, .7), 10)
+    for i in range(1000, 2400):
+        t = start - int(rnd.triangular(1, 300, 90)) * 86400
+        size = fake.movies[i]["sizeOnDisk"] / GB
+        if rnd.random() < .2:
+            fake.event("radarr", t, "out", i, size * rnd.uniform(.4, 4), source=str(i))
+        fake.event("radarr", t + 1, "in", i, size, file_id=5000 + i)
     config = load({"RADARR_URL": fake.url + "/radarr", "RADARR_API_KEY": "nyckel", "SONARR_URL": fake.url + "/sonarr",
                    "SONARR_API_KEY": "nyckel", "QBITTORRENT_URL": fake.url + "/qbit", "QBITTORRENT_USERNAME": "a",
                    "QBITTORRENT_PASSWORD": "hemligt", "DB_PATH": folder + "/saldo.db", "DISKS_INI": ini,
@@ -47,7 +56,7 @@ def main(days=60):
     fake.free = 6350 * GB
     while t <= now:
         if rnd.random() < .35:
-            i = rnd.choice(list(fake.movies))
+            i = rnd.choice([x for x in fake.movies if x < 1000])
             m = fake.movies[i]
             old, size = m["sizeOnDisk"] / GB, rnd.uniform(6, 16)
             if old > 18:
@@ -61,7 +70,7 @@ def main(days=60):
                 pending.append((t + 9 * 86400, old, h))
                 fake.free -= size * GB
         if rnd.random() < .12:
-            s = rnd.choice(list(fake.series.values()))
+            s = rnd.choice([x for x in fake.series.values() if x["id"] < 1000])
             st = rnd.choice(s["seasons"])["statistics"]
             if st["sizeOnDisk"] > 25 * GB:
                 n = next(x["seasonNumber"] for x in s["seasons"] if x["statistics"] is st)

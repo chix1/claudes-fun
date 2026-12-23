@@ -136,6 +136,28 @@ class Bookkeeping(Case):
         self.assertEqual(s["rows"]["smaller"], {"delta": 30 * GB, "count": 1})
         self.assertEqual(s["other"], 3 * GB - 30 * GB + 7 * GB)
 
+    def test_statement_starts_where_measuring_started(self):
+        f = self.fake
+        f.movie(1, "A", 40); f.movie(9, "Barlast", 900)
+        self.poll(NOW - DAY)
+        f.movie(1, "A", 10); f.free += 30 * GB
+        self.poll(NOW)
+        s = self.report(NOW).state("year")["statement"]
+        self.assertEqual((s["since"], s["opening"], s["rows"]["smaller"]["delta"], s["other"]), (NOW - DAY, 6000 * GB, 30 * GB, 0))
+
+    def test_library_and_months(self):
+        f = self.fake
+        f.movie(1, "A", 40); f.movie(9, "Barlast", 900); f.season(1, "S, del", 1, 100, 5); f.season(1, "S, del", 2, 100, 5)
+        self.poll(NOW - DAY)
+        f.movie(1, "A", 10); f.movie(2, "B", 7); f.season(1, "S, del", 2, 60, 5)
+        self.poll(NOW)
+        lib = self.report(NOW).library("week")
+        self.assertEqual(lib["movies"], [["Barlast (2020)", 900 * GB, 0, 0], ["A (2020)", 10 * GB, 30 * GB, 0], ["B (2020)", 7 * GB, -7 * GB, 1]])
+        self.assertEqual(lib["series"], [["S, del", 160 * GB, 40 * GB, 0]])
+        self.assertEqual(sum(x[1] for x in lib["movies"] + lib["series"]) + lib["free"] + lib["other"], 94000 * GB)
+        months = self.report(NOW).months()
+        self.assertEqual((months[0]["month"], len(months), months[-1]), ("2026-01", 12, {"month": "2026-12", "taken": 7 * GB, "freed": 70 * GB}))
+
     def test_sudden_drop_needs_confirmation(self):
         f = self.fake
         for i in range(10):
@@ -204,7 +226,7 @@ class Backfill(Case):
         self.fake.event("radarr", NOW - 500 * DAY, "in", 1, 1, file_id=9999)   # äldre än ett år
         self.poll(NOW)
         self.assertEqual(self.db.one("SELECT COUNT(*) n FROM events")["n"], 600)
-        self.assertEqual(self.report(NOW).state("all")["statement"]["rows"]["new"]["count"], 600)
+        self.assertEqual(self.db.one("SELECT COUNT(*) n FROM posts WHERE kind='new'")["n"], 600)
         before = len(self.fake.requests)
         self.poll(NOW + HOUR)
         self.assertEqual(sum(p == "/radarr/api/v3/history" for _, p in self.fake.requests[before:]), 2)
@@ -360,7 +382,7 @@ class Web(Case):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         base = f"http://127.0.0.1:{server.server_port}"
-        for path in ("/", "/icon.png", "/healthz", "/api/seasons", "/api/state?period=year", "/api/posts?period=all&sort=size&offset=x"):
+        for path in ("/", "/icon.png", "/healthz", "/api/seasons", "/api/library", "/inter.woff2", "/api/state?period=year", "/api/posts?period=all&sort=size&offset=x"):
             with urllib.request.urlopen(base + path) as r:
                 self.assertEqual(r.status, 200)
         with urllib.request.urlopen(base + "/api/summary") as r:
