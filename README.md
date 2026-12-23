@@ -57,7 +57,7 @@ Sidan har ingen inloggning. Nå den hemifrån eller via Tailscale, inte öppet m
 
 ## Bra att veta
 
-- Vid första starten hämtas ett års historik ur Radarr och Sonarr. Titlar som har tagits bort därifrån saknas, eftersom programmen då raderar deras historik. Från och med installationen kommer allt med.
+- Vid första starten hämtas ett års historik ur Radarr och Sonarr, lite i taget. Med ett stort bibliotek kan det ta flera minuter. Titlar som har tagits bort därifrån saknas, eftersom programmen då raderar deras historik. Från och med installationen kommer allt med.
 - *Väntar på seedning* är ett minsta värde. Torrenter som Radarr och Sonarr inte känner till räknas inte, till exempel korsseedade.
 - Om biblioteket plötsligt ser mer än 25 % mindre ut bokförs det först när tre avläsningar i rad säger samma sak. En tappad mapp blir alltså inte tusentals borttagna filmer.
 - Alla storlekar är decimala (1 TB = 1000 GB).

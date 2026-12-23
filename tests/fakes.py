@@ -77,10 +77,11 @@ class Fake:
         if h.headers.get("X-Api-Key") != self.key:
             return self.send(h, 401, b"")
         path = path.removeprefix("api/v3/")
-        if path == "history/since":
-            since = datetime.fromisoformat(q["date"].replace("Z", "+00:00")).timestamp()
-            return self.send(h, 200, [{k: v for k, v in e.items() if k[0] != "_"} for e in self.history[app]
-                                      if e["_t"] >= since and e["_code"] == int(q["eventType"])])
+        if path == "history":
+            rows = sorted((e for e in self.history[app] if e["_code"] == int(q["eventType"])), key=lambda e: -e["_t"])
+            size, page = int(q["pageSize"]), int(q["page"])
+            return self.send(h, 200, {"page": page, "pageSize": size, "totalRecords": len(rows), "records": [
+                {k: v for k, v in e.items() if k[0] != "_"} for e in rows[(page - 1) * size:page * size]]})
         self.send(h, 200, {
             "movie": list(self.movies.values()), "series": list(self.series.values()),
             "rootfolder": [{"path": "/data/media/x"}],

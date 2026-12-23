@@ -38,9 +38,9 @@ class Collector:
         now = int(now or time.time())
         status = {}
         clients = [ArrClient(a) for a in self.c.arrs]
+        self.poll_space(clients, now)
         for client in clients:
             status[client.arr.name] = self._try(lambda: self.poll_app(client, now))
-        self.poll_space(clients, now)
         if self.c.qbit_url:
             status["qBittorrent"] = self._try(self.poll_qbit)
         self.flush_sleep()

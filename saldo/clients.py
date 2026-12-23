@@ -5,10 +5,11 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime
 
 OUT_EVENT = {"radarr": 6, "sonarr": 5}   # MovieFileDeleted / EpisodeFileDeleted
 IN_EVENT = 3                             # DownloadFolderImported
+HISTORY_PAGE = 250
 
 
 class SourceError(Exception):
@@ -68,14 +69,12 @@ class ArrClient:
 
     def events(self, since):
         """Importerade och borttagna filer sedan en tidpunkt, ur appens egen historik."""
-        date = datetime.fromtimestamp(since, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        extra = {"includeEpisode": "true"} if self.arr.kind == "sonarr" else {}
-        out = []
+        out = {}
         for code, direction in ((IN_EVENT, "in"), (OUT_EVENT[self.arr.kind], "out")):
-            for h in self.get("history/since", date=date, eventType=code, **extra):
+            for h in self._history(code, since):
                 data = {k.lower(): v for k, v in (h.get("data") or {}).items()}
                 movie = self.arr.kind == "radarr"
-                out.append({
+                out[h["id"]] = {
                     "id": h["id"], "t": _ts(h["date"]), "dir": direction, "reason": data.get("reason") or "",
                     "hash": (h.get("downloadId") or "").lower(),
                     "parent": h.get("movieId") if movie else h.get("seriesId"),
@@ -83,8 +82,23 @@ class ArrClient:
                     "season": None if movie else (h.get("episode") or {}).get("seasonNumber"),
                     "file_id": data.get("fileid") or "", "size": _int(data.get("size")),
                     "source": h.get("sourceTitle") or "",
-                })
-        return out
+                }
+        return list(out.values())
+
+    def _history(self, code, since):
+        """Nyast först, en sida i taget. Allt på en gång blir för tungt för en Sonarr med lång historik."""
+        extra = {"includeEpisode": "true"} if self.arr.kind == "sonarr" else {}
+        page = 1
+        while True:
+            rows = self.get("history", page=page, pageSize=HISTORY_PAGE, sortKey="date", sortDirection="descending",
+                            eventType=code, **extra).get("records") or []
+            for h in rows:
+                if _ts(h["date"]) < since:
+                    return
+                yield h
+            if len(rows) < HISTORY_PAGE:
+                return
+            page += 1
 
     def space(self, want=""):
         """(sökväg, ledigt, totalt) för den volym som biblioteket ligger på."""

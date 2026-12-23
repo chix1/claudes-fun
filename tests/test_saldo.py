@@ -195,6 +195,18 @@ class Backfill(Case):
         self.assertEqual(got, {"Bytt (2020)": ("smaller", 28, "history"), "Ny (2020)": ("new", -9, "history"),
                                "Serie, säsong 2": ("smaller", 4, "history")})
 
+    def test_long_history_is_read_in_pages(self):
+        for i in range(600):
+            self.fake.movie(i, f"F{i}", 1)
+            self.fake.event("radarr", NOW - i * 3600 - 60, "in", i, 1, file_id=i)
+        self.fake.event("radarr", NOW - 500 * DAY, "in", 1, 1, file_id=9999)   # äldre än ett år
+        self.poll(NOW)
+        self.assertEqual(self.db.one("SELECT COUNT(*) n FROM events")["n"], 600)
+        self.assertEqual(self.report(NOW).state("all")["statement"]["rows"]["new"]["count"], 600)
+        before = len(self.fake.requests)
+        self.poll(NOW + HOUR)
+        self.assertEqual(sum(p == "/radarr/api/v3/history" for _, p in self.fake.requests[before:]), 2)
+
     def test_no_double_booking_after_backfill(self):
         f = self.fake
         f.movie(1, "A", 9)

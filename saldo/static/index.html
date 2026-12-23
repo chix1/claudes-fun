@@ -171,7 +171,7 @@ function render() {
     $("lead").textContent = "Fyll i adress och API-nyckel till Radarr eller Sonarr i containerns inställningar, så börjar Saldo bokföra.";
     return;
   }
-  if (!s.polled) return;
+  if (!s.polled && !s.total) return;
   $("body").hidden = false;
   if (s.free === null) {
     $("free").textContent = "Saldo";
@@ -182,7 +182,7 @@ function render() {
     document.title = size(s.free) + " ledigt";
   }
   const full = s.total ? `${nf(1).format(100 - 100 * s.free / s.total)} % av ${size(s.total)} används. ` : "";
-  $("meta").textContent = `${full}Avläst ${when(s.polled)}.`;
+  $("meta").textContent = full + (s.polled ? `Avläst ${when(s.polled)}.` : "Historiken från Radarr och Sonarr läses in för första gången. Mer dyker upp här efter hand.");
   chart(s.curve);
   statement(s);
   held(s.held);
@@ -319,15 +319,15 @@ $("more").addEventListener("click", async () => {
   posts.items.push(...next.items); posts.more = next.more; list();
 });
 let width = 0;
-addEventListener("resize", () => { if (state && state.polled && innerWidth !== width) { width = innerWidth; chart(state.curve); } });
+addEventListener("resize", () => { if (state && !$("body").hidden && innerWidth !== width) { width = innerWidth; chart(state.curve); } });
 // Frågar bara Saldo självt. Radarr, Sonarr och diskarna märker inget av att sidan är öppen.
 async function tick() {
   if (!document.hidden) {
     const s = await get("api/state?period=" + ui.period).catch(() => null);
-    if (!s || !state || s.polled !== polled || s.problems.join() !== state.problems.join()) await refresh();
+    if (!s || !state || !s.polled || s.polled !== polled || s.problems.join() !== state.problems.join()) await refresh();
     else disks(s.disks);
   }
-  setTimeout(tick, polled ? 60000 : 3000);
+  setTimeout(tick, polled ? 60000 : 5000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 refresh().then(() => setTimeout(tick, 3000));
