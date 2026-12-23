@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>saldo</Name>
+  <Repository>ghcr.io/chix1/saldo:latest</Repository>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://github.com/chix1/claudes-fun</Project>
+  <Overview>Ett kontoutdrag för diskutrymmet: vad som är ledigt, vad som tog plats, vad som krympte och vad seedningen håller kvar. Läser bara, ändrar inget.</Overview>
+  <Category>Tools:Utilities Status:Stable</Category>
+  <WebUI>http://[IP]:[PORT:8612]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/chix1/claudes-fun/main/saldo/static/icon.png</Icon>
+  <Config Name="Port" Target="8612" Default="8612" Mode="tcp" Description="Webbsidans port" Type="Port" Display="always" Required="true" Mask="false">8612</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/saldo" Mode="rw" Description="Saldos databas" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/saldo</Config>
+  <Config Name="Unraids diskstatus" Target="/unraid" Default="/var/local/emhttp" Mode="ro" Description="Unraids statusfiler, skrivskyddat. De ligger i minnet och väcker inga diskar." Type="Path" Display="always" Required="false" Mask="false">/var/local/emhttp</Config>
+  <Config Name="Radarr-adress" Target="RADARR_URL" Default="" Mode="" Description="T.ex. http://192.168.1.10:7878" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Radarr API-nyckel" Target="RADARR_API_KEY" Default="" Mode="" Description="Finns i Radarr under Settings, General" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Sonarr-adress" Target="SONARR_URL" Default="" Mode="" Description="T.ex. http://192.168.1.10:8989" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Sonarr API-nyckel" Target="SONARR_API_KEY" Default="" Mode="" Description="Finns i Sonarr under Settings, General" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="qBittorrent-adress" Target="QBITTORRENT_URL" Default="" Mode="" Description="Valfritt. Visar hur mycket utrymme seedningen håller kvar." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="qBittorrent användarnamn" Target="QBITTORRENT_USERNAME" Default="" Mode="" Description="Lämna tomt om qBittorrent inte kräver inloggning från servern" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="qBittorrent lösenord" Target="QBITTORRENT_PASSWORD" Default="" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Tidigare mätningar" Target="KNOWN_POINTS" Default="" Mode="" Description="Valfritt. Ledigt utrymme i GB som du redan har noterat, t.ex. 2026-12-01T12:00=6500,2026-12-15T12:00=6700" Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Minuter mellan avläsningar" Target="POLL_MINUTES" Default="60" Mode="" Description="Minst 5" Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Ägare till databasen" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Grupp för databasen" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

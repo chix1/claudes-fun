@@ -1,0 +1,40 @@
+name: Testa och bygg
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest
+      - name: Bygg
+        run: docker build -t saldo .
+      - name: Starta containern med en tom mapp som root äger, som på en ny installation
+        run: |
+          sudo mkdir -m 755 cfg
+          docker run -d --name saldo -p 8612:8612 -v "$PWD/cfg:/config" saldo
+          for i in $(seq 20); do curl -fs localhost:8612/healthz && break; sleep 1; done
+          curl -fs localhost:8612/api/state | grep '"configured": false'
+          test "$(stat -c %u:%g cfg/saldo.db)" = 99:100
+          docker exec saldo sh -c 'grep ^Uid /proc/1/status' | grep -w 99
+          docker stop -t 8 saldo
+          test "$(docker inspect -f '{{.State.ExitCode}}' saldo)" = 0
+      - name: Publicera
+        if: github.event_name == 'push'
+        run: |
+          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr A-Z a-z)/saldo"
+          echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+          docker tag saldo "$image:latest"
+          docker tag saldo "$image:sha-${GITHUB_SHA::7}"
+          docker push --all-tags "$image"
