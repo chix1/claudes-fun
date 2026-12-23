@@ -22,7 +22,7 @@ def main(days=60):
     movies, shows = names[:90], names[90:]
     now, ini = int(time.time()), os.path.join(folder, "disks.ini")
     start = now - days * 86400
-    share = [.03, .24, .19, .22, .15, .17]   # hur det lediga utrymmet är fördelat på sex diskar
+    share = [.03, .24, .19, .22, .15, .17]
 
     def write_disks():
         with open(ini, "w") as f:
@@ -40,7 +40,7 @@ def main(days=60):
         fake.movie(i, f"{rnd.choice(A)} {rnd.choice(B)} {i - 998}", rnd.lognormvariate(2.1, .7), rnd.randint(1950, 2026))
     for i in range(1000, 1300):
         for n in range(1, int(rnd.lognormvariate(1, .6)) + 2):
-            fake.season(i, f"{rnd.choice(A)} {rnd.choice(B)} {i - 998}", n, rnd.lognormvariate(3.2, .7), 10)
+            fake.season(i, f"{rnd.choice(A)} {rnd.choice(B)} {i - 998}", n, rnd.lognormvariate(3.75, .7), 10)
     for i in range(1000, 2400):
         t = start - int(rnd.triangular(1, 300, 90)) * 86400
         size = fake.movies[i]["sizeOnDisk"] / GB

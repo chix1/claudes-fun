@@ -63,9 +63,9 @@ section:nth-of-type(even) { background: var(--bg2); }
 #mosaic canvas { display: block; width: 100%; height: 100%; }
 #spot { position: absolute; border: 2px solid var(--ink); border-radius: 3px; pointer-events: none; }
 #shares { display: flex; gap: 6px; margin-top: 1rem; }
-#shares > div { flex-basis: 0; min-width: 0; padding-left: .5rem; }
+#shares > div { flex-basis: 0; min-width: max-content; padding-left: .5rem; }
 #shares > div:first-child { padding-left: var(--pad); }
-#shares > div:last-child { min-width: max-content; padding-right: var(--pad); text-align: right; }
+#shares > div:last-child { padding-left: 1.4rem; padding-right: var(--pad); text-align: right; }
 #shares b { display: block; font-size: clamp(1.4rem, 2vw, 2.4rem); letter-spacing: -.03em; line-height: 1.15; }
 .keys { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin-top: .8rem; }
 .keys span::before { content: ""; display: inline-block; width: .8em; height: .8em; border-radius: 2px; background: var(--c); margin-right: .5em; vertical-align: -.06em; }
@@ -363,7 +363,7 @@ function mosaic() {
   const groups = [
     { name: "Filmer", kind: "film", size: sum(lib.movies), rows: lib.movies, note: plural(lib.movies.length, "film", "filmer") },
     { name: "Serier", kind: "serie", size: sum(lib.series), rows: lib.series, note: plural(lib.series.length, "serie", "serier") },
-    { name: "Annat", kind: "other", size: lib.other, rows: [["Annat på servern", lib.other, 0, 0]], note: "seedning, nedladdningar med mera" },
+    { name: "Annat", kind: "other", size: lib.other, rows: [["Annat på servern", lib.other, 0, 0]], note: "Seedning med mera" },
     { name: "Ledigt", kind: "free", size: lib.free, rows: [], note: "" }].filter(g => g.size > 0);
   box.hidden = $("keys").hidden = !lib.movies.length && !lib.series.length;
   if (box.hidden) return $("shares").replaceChildren();
@@ -483,7 +483,7 @@ function flow(s) {
     return [el("div", "", name, el("div", "small quiet", n === null ? "" : n ? plural(n, "titel", "titlar") : "Inget")), axis, styled(amount(v), { textAlign: "right" })];
   }));
   $("note").textContent = st.opening !== null
-    ? `Räknat från ${since(st.since).replace(/^den /, "")}${st.since > s.now - DAY * 2 ? " " + clock(st.since) : ""}. Övrigt är det som inte syns i Radarr och Sonarr: nedladdningar, utbytta filer som fortfarande seedas, filer som flyttas från cachen och andra mappar.`
+    ? `Räknat sedan ${since(st.since).replace(/^den /, "")}${st.since > s.now - DAY * 2 ? " " + clock(st.since) : ""}. Övrigt är det som inte syns i Radarr och Sonarr: nedladdningar, utbytta filer som fortfarande seedas, filer som flyttas från cachen och andra mappar.`
     : "Från historiken i Radarr och Sonarr.";
 }
 
@@ -584,7 +584,8 @@ function seasonsLeft() {
     }));
     const names = el("div", "names", ...all.map((x, i) => el("span", "num", all.length <= 14 || i === 0 || i === all.length - 1 || x.n % 5 === 0 ? String(x.n) : "")));
     return el("div", "serie", el("header", "", el("h3", "", s.title), el("span", "num", size(s.size))), bars, names,
-      el("p", "small quiet", `Kvar: säsong ${ranges(s.left.map(x => x.n))}` + (s.left.some(x => x.done) ? `. Påbörjad: ${ranges(s.left.filter(x => x.done).map(x => x.n))}` : "")));
+      el("p", "small quiet", [s.left.some(x => !x.done) ? `Säsong ${ranges(s.left.filter(x => !x.done).map(x => x.n))} kvar` : "",
+        ...s.left.filter(x => x.done).map(x => `Säsong ${x.n}: ${x.done} av ${x.files} avsnitt bytta`)].filter(Boolean).join(". ")));
   }));
 }
 function ranges(ns) {   // [1,2,3,5] -> "1–3, 5"
