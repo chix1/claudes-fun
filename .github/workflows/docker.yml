@@ -41,6 +41,8 @@ jobs:
       - name: Publicera
         if: github.event_name == 'push'
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false   # ingen byggfil sparas i GitHubs lagring
         with:
           context: .
           push: true
